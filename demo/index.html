@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torjman prototype</title>
+<meta name="claude:search" content="Interactive prototype of Torjman, a translation tool for music and video apps. Click a lyric line to see it translated live, including into Moroccan Darija, double-click a word for its meaning, paste your own text, and try a phone mock-up where you pick which apps get translation. Shows the browser extension install steps too. Similar to a lyrics translator or pop-up dictionary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: top brand bar, three tabs, one working stage per tab. Violet to rose comes from the logo. */
+:root {
+  --bg: #f7f5fc; --panel: #ffffff; --ink: #1b1630; --muted: #6b5f8a; --line: #e6dff5;
+  --accent: #6d28d9; --rose: #f43f5e; --soft: #f1ebff;
+  --stage: #121212; --stage-ink: #ffffff; --stage-dim: #8a8a8a;
+  --font-display: "Sora", system-ui, sans-serif; --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #14101f; --panel: #1d1830; --ink: #f1ecff; --muted: #a79cc4; --line: #32294d; --accent: #a78bfa; --soft: #2a2145; }
+}
+:root[data-theme="dark"] { --bg: #14101f; --panel: #1d1830; --ink: #f1ecff; --muted: #a79cc4; --line: #32294d; --accent: #a78bfa; --soft: #2a2145; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-body); }
+.wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+header.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 44px; height: 44px; }
+.brand span { font: 700 26px/1 var(--font-display); letter-spacing: .2px; }
+.tag { color: var(--muted); margin: 0; flex: 1 1 260px; }
+.lang:first-of-type { margin-left: auto; }
+.lang { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.seg button { all: unset; cursor: pointer; padding: 6px 12px; font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button:focus-visible, .tabs button:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 20px; overflow-x: auto; }
+.tabs button { all: unset; cursor: pointer; padding: 10px 16px; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 500; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--rose); }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; margin-left: 6px; }
+.status.ok { background: #dcfce7; color: #14532d; } .status.proto { background: #fef3c7; color: #78350f; }
+h2 { font: 600 20px/1.3 var(--font-display); margin: 0 0 6px; text-wrap: balance; }
+.lead { color: var(--muted); margin: 0 0 18px; max-width: 65ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.panel h3 { margin: 0 0 8px; font: 600 15px var(--font-display); }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+code { background: var(--soft); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td { padding: 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td:first-child { width: 42%; color: var(--muted); padding-right: 10px; }
+
+/* Music stage */
+.stage { position: relative; background: var(--stage); color: var(--stage-ink); border-radius: 16px; padding: 20px 20px 24px; overflow: hidden; }
+.np { display: flex; gap: 12px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #2a2a2a; margin-bottom: 12px; }
+.cover { width: 52px; height: 52px; border-radius: 8px; background: linear-gradient(135deg, #6d28d9, #f43f5e); flex: none; }
+.np b { display: block; } .np small { color: var(--stage-dim); }
+.hint { color: var(--stage-dim); font-size: 13px; margin: 0 0 10px; }
+.line { padding: 8px 10px; margin: 2px -10px; border-radius: 10px; cursor: pointer; font: 600 22px/1.3 var(--font-display); color: #b3b3b3; transition: color .12s, background .12s; }
+.line:hover { color: #fff; background: #1f1f1f; }
+.line.open { color: #fff; }
+.w { border-radius: 4px; } .w:hover { background: rgba(167, 139, 250, .3); }
+.tr { margin-top: 8px; padding: 9px 12px; border-radius: 10px; background: #fff; color: #1b1630; font: 500 17px/1.4 var(--font-body); display: flex; gap: 10px; align-items: flex-start; cursor: default; }
+.tr .t { flex: 1; } .tr[dir="rtl"] .t { text-align: right; font-size: 19px; }
+.tr .tg { font: 700 12px var(--font-display); color: var(--accent); display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+.tr .tg svg { width: 16px; height: 16px; }
+.tr button { all: unset; cursor: pointer; color: #6b5f8a; font-size: 18px; line-height: 1; padding: 2px 5px; border-radius: 6px; }
+.tr button:hover { background: #f1ebff; }
+.wcard { position: absolute; z-index: 5; background: #fff; color: #1b1630; border-radius: 12px; padding: 10px 14px; box-shadow: 0 10px 36px rgba(0,0,0,.5); font: 15px/1.4 var(--font-body); min-width: 150px; }
+.wcard b { display: block; font: 700 12px var(--font-display); color: #6b5f8a; text-transform: uppercase; letter-spacing: .5px; }
+.wcard span { font-size: 20px; font-weight: 600; }
+.wcard[hidden] { display: none; }
+
+/* Phone */
+.phone-wrap { display: flex; justify-content: center; }
+.phone { width: 300px; height: 590px; border-radius: 38px; background: #0b0b0f; padding: 10px; box-shadow: 0 18px 50px rgba(30, 10, 80, .35); position: relative; flex: none; }
+.screen { width: 100%; height: 100%; border-radius: 30px; background: var(--panel); overflow: hidden; display: flex; flex-direction: column; position: relative; color: var(--ink); }
+.notch { width: 90px; height: 22px; background: #0b0b0f; border-radius: 0 0 14px 14px; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 4; }
+.ptabs { display: flex; margin-top: 26px; border-bottom: 1px solid var(--line); }
+.ptabs button { all: unset; cursor: pointer; flex: 1; text-align: center; padding: 10px 0; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; }
+.ptabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--rose); font-weight: 600; }
+.pbody { flex: 1; overflow-y: auto; padding: 12px 14px; position: relative; }
+.apphead { display: flex; align-items: center; gap: 8px; font: 600 15px var(--font-display); margin-bottom: 4px; }
+.apphead svg { width: 24px; height: 24px; }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.app { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.app i { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font: 700 14px var(--font-display); color: #fff; font-style: normal; flex: none; }
+.app span { flex: 1; font-weight: 500; }
+.sw { appearance: none; width: 40px; height: 24px; border-radius: 999px; background: #cfc6e6; position: relative; cursor: pointer; transition: background .15s; flex: none; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw:checked { background: linear-gradient(135deg, var(--accent), var(--rose)); } .sw:checked::after { transform: translateX(16px); }
+.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select.pick { width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; margin-bottom: 10px; }
+.mock { border-radius: 14px; padding: 12px; min-height: 280px; display: grid; gap: 8px; align-content: start; }
+.mock.music { background: #121212; color: #b3b3b3; } .mock.music .pl { font: 600 17px/1.3 var(--font-display); padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.mock.video { background: #000; color: #fff; align-content: end; } .mock.video .pl { background: rgba(0,0,0,.75); padding: 5px 9px; border-radius: 6px; cursor: pointer; justify-self: center; text-align: center; font-size: 15px; }
+.mock.chat { background: var(--soft); } .mock.chat .pl { background: var(--panel); padding: 8px 12px; border-radius: 14px 14px 14px 4px; cursor: pointer; max-width: 88%; font-size: 15px; }
+.mock.page { background: var(--panel); border: 1px solid var(--line); } .mock.page .pl { cursor: pointer; font-size: 15px; padding: 3px 0; }
+.pl.sel { outline: 2px solid var(--rose); outline-offset: 2px; background-image: linear-gradient(rgba(244,63,94,.18), rgba(244,63,94,.18)); }
+.sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; background: #1b1630; color: #fff; border-radius: 18px; padding: 12px 14px; z-index: 3; box-shadow: 0 -6px 30px rgba(0,0,0,.35); }
+.sheet[hidden] { display: none; }
+.sheet .h { display: flex; align-items: center; gap: 8px; font: 700 13px var(--font-display); color: #fda4af; margin-bottom: 6px; }
+.sheet .h svg { width: 18px; height: 18px; } .sheet .h button { all: unset; margin-left: auto; cursor: pointer; font-size: 18px; color: #b9aee0; }
+.sheet .l { font-size: 13px; color: #fda4af; margin-top: 2px; direction: ltr; text-align: left; }
+.sheet .o { font-size: 12px; color: #b9aee0; } .sheet .t { font-size: 18px; font-weight: 600; margin-top: 3px; } .sheet[dir="rtl"] .t { text-align: right; font-size: 20px; }
+.toast { position: absolute; left: 14px; right: 14px; bottom: 14px; background: #3b0764; color: #fff; padding: 10px 12px; border-radius: 12px; font-size: 13px; z-index: 3; }
+.toast[hidden] { display: none; }
+.btn { all: unset; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--rose)); color: #fff; padding: 8px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+.latin { font-size: 14px; color: #6b5f8a; margin-top: 2px; direction: ltr; text-align: left; }
+.alts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .alts span { font-size: 14px !important; font-weight: 500 !important; background: #f1ebff; color: #4c1d95; border-radius: 999px; padding: 1px 10px; }
+.note { font-size: 13px; color: var(--muted); margin-top: 14px; }
+.roadmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 26px; }
+.roadmap .panel { padding: 14px 16px; } .roadmap p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6D28D9"/><stop offset="1" stop-color="#F43F5E"/></linearGradient></defs><rect width="128" height="128" rx="30" fill="url(#tg)"/><path d="M32 26h64a12 12 0 0 1 12 12v38a12 12 0 0 1-12 12H72L52 108V88H32a12 12 0 0 1-12-12V38a12 12 0 0 1 12-12z" fill="#fff"/><path d="M43 40h42v10H69v28H59V50H43z" fill="#6D28D9"/><circle cx="92" cy="40" r="4" fill="#F43F5E"/></svg>
+      <span>Torjman</span>
+    </div>
+    <p class="tag">Click a sentence. Get the translation. In any app you listen to or watch.</p>
+    <div class="lang">Translate into
+      <div class="seg" role="group" aria-label="Target language">
+        <button type="button" data-lang="dr" aria-pressed="true">Darija</button>
+        <button type="button" data-lang="ar" aria-pressed="false">Arabic</button>
+        <button type="button" data-lang="fr" aria-pressed="false">French</button>
+        <button type="button" data-lang="es" aria-pressed="false">Spanish</button>
+        <button type="button" data-lang="en" aria-pressed="false">English</button>
+      </div>
+    </div>
+    <div class="lang">Speed
+      <div class="seg" role="group" aria-label="Translation speed">
+        <button type="button" data-tier="quick" aria-pressed="true">Fast</button>
+        <button type="button" data-tier="default" aria-pressed="false">Best quality</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-music" data-tab="music" aria-selected="true">Music app <span class="status proto">Prototype</span></button>
+    <button type="button" role="tab" id="tab-live" data-tab="live" aria-selected="false">Try your text <span class="status ok" id="livebadge">Live</span></button>
+    <button type="button" role="tab" id="tab-browser" data-tab="browser" aria-selected="false">Browser extension <span class="status ok">Working</span></button>
+    <button type="button" role="tab" id="tab-phone" data-tab="phone" aria-selected="false">Phone <span class="status proto">Prototype</span></button>
+  </div>
+
+  <!-- MUSIC -->
+  <section id="music" role="tabpanel" aria-labelledby="tab-music">
+    <h2>Lyrics that answer when you click</h2>
+    <p class="lead">This is how Torjman behaves on a lyrics view like Spotify, Deezer or YouTube Music. Click a line to translate it. Double-click a word for its meaning. Arabic, French and Spanish for this sample song load instantly. Darija and English are translated live by Claude.</p>
+    <div class="stage" id="stage">
+      <div class="np"><div class="cover"></div><div><b>Home Lights</b><small>Sample song &middot; lyrics</small></div></div>
+      <p class="hint">Click a line &middot; double-click a word</p>
+      <div id="lyrics" class="lines"></div>
+      <div class="wcard" hidden></div>
+    </div>
+  </section>
+
+  <!-- LIVE -->
+  <section id="live" role="tabpanel" aria-labelledby="tab-live" hidden>
+    <h2>Paste any text, then click a sentence</h2>
+    <p class="lead">Lyrics, subtitles, a message from a friend. Any language in, the language you picked above out. Each translation is written live by Claude.</p>
+    <div class="panel" style="margin-bottom:16px">
+      <label for="live-in" class="sub" style="display:block;margin-bottom:6px">Your text (one sentence or line per row)</label>
+      <textarea id="live-in" rows="4" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit">Hoy me siento libre como el viento
+Il fait beau aujourd'hui, on sort ?
+I can't wait to see you again</textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <button type="button" class="btn" id="live-go">Make it clickable</button>
+        <span class="note" id="livenote" style="margin:0"></span>
+      </div>
+    </div>
+    <div class="stage">
+      <p class="hint">Click a line &middot; double-click a word</p>
+      <div id="livelines" class="lines"></div>
+      <div class="wcard" hidden></div>
+    </div>
+  </section>
+
+  <!-- BROWSER -->
+  <section id="browser" role="tabpanel" aria-labelledby="tab-browser" hidden>
+    <h2>The extension works on Spotify Web, YouTube, Deezer and every site</h2>
+    <p class="lead">The extension is built and tested in Chromium. It runs on Chrome, Edge, Brave and Opera. Install it once from the folder, no store needed for testing.</p>
+    <div class="grid">
+      <div class="panel">
+        <h3>Install in 4 steps</h3>
+        <ol class="steps">
+          <li>Download and unzip <code>torjman-extension.zip</code>.</li>
+          <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right).</li>
+          <li>Click <b>Load unpacked</b> and choose the unzipped <code>extension</code> folder.</li>
+          <li>Pin the Torjman icon, pick your language, then open open.spotify.com or youtube.com.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h3>Ways to translate</h3>
+        <table>
+          <tr><td>Double-click a word</td><td>Meaning and alternatives</td></tr>
+          <tr><td>Select text</td><td>Small T button, or instant translation</td></tr>
+          <tr><td>Alt + click a line</td><td>Translates the whole sentence</td></tr>
+          <tr><td>Alt+Shift+T</td><td>Click mode: every click translates</td></tr>
+          <tr><td>Right-click selection</td><td>Translate with Torjman</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PHONE -->
+  <section id="phone" role="tabpanel" aria-labelledby="tab-phone" hidden>
+    <h2>Choose your apps once, then just tap text</h2>
+    <p class="lead">On Android, Torjman would show a floating bubble over the apps you picked. Turn apps on or off below, then switch to Preview and tap a line in each app.</p>
+    <div class="grid">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="ptabs" role="tablist">
+              <button type="button" role="tab" id="ptab-apps" data-ptab="apps" aria-selected="true">Apps</button>
+              <button type="button" role="tab" id="ptab-prev" data-ptab="prev" aria-selected="false">Preview</button>
+            </div>
+            <div class="pbody" id="p-apps">
+              <div class="apphead"><svg viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30" fill="url(#tg)"/><path d="M32 26h64a12 12 0 0 1 12 12v38a12 12 0 0 1-12 12H72L52 108V88H32a12 12 0 0 1-12-12V38a12 12 0 0 1 12-12z" fill="#fff"/><path d="M43 40h42v10H69v28H59V50H43z" fill="#6D28D9"/></svg>Torjman is on</div>
+              <p class="sub">Translate text inside these apps:</p>
+              <div id="applist"></div>
+            </div>
+            <div class="pbody" id="p-prev" hidden>
+              <label class="sub" for="previewApp" style="display:block">Open an app</label>
+              <select class="pick" id="previewApp"></select>
+              <div class="mock" id="mock"></div>
+              <div class="sheet" id="sheet" hidden></div>
+              <div class="toast" id="toast" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>What this phone flow shows</h3>
+        <ol class="steps">
+          <li>Apps tab: you decide where Torjman is allowed to read the screen.</li>
+          <li>Preview tab: tap a line in an app that is on, and the translation sheet slides up.</li>
+          <li>Tap a line in an app that is off, and nothing is read. Torjman tells you how to turn it on.</li>
+        </ol>
+        <p class="note">A real Android build needs the Accessibility permission and a floating bubble. That is the next build after you test the extension.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="roadmap">
+    <div class="panel"><h3>Browser extension <span class="status ok">Working</span></h3><p>Double-click, selection, Alt+click, click mode and right-click menu.</p></div>
+    <div class="panel"><h3>Desktop app <span class="status proto">Next</span></h3><p>Same engine in a tray app with a global shortcut, for Spotify and Deezer desktop.</p></div>
+    <div class="panel"><h3>Android app <span class="status proto">Next</span></h3><p>Floating bubble, per-app list, tap or select text to translate.</p></div>
+  </div>
+</div>
+
+<script>
+const LOGO = '<svg viewBox="0 0 128 128"><rect width="128" height="128" rx="30" fill="url(#tg)"/><path d="M32 26h64a12 12 0 0 1 12 12v38a12 12 0 0 1-12 12H72L52 108V88H32a12 12 0 0 1-12-12V38a12 12 0 0 1 12-12z" fill="#fff"/><path d="M43 40h42v10H69v28H59V50H43z" fill="#6D28D9"/></svg>';
+const LINES = [
+  { en: "Every night I walk this road alone", ar: "كل ليلة أمشي في هذا الطريق وحدي", fr: "Chaque nuit je marche seul sur cette route", es: "Cada noche camino solo por este camino" },
+  { en: "The city lights are calling me back home", ar: "أضواء المدينة تناديني للعودة إلى البيت", fr: "Les lumières de la ville m'appellent à la maison", es: "Las luces de la ciudad me llaman de vuelta a casa" },
+  { en: "I never thought that love could feel this way", ar: "لم أتخيل يوماً أن الحب يمكن أن يكون هكذا", fr: "Je n'aurais jamais cru que l'amour pouvait faire ça", es: "Nunca pensé que el amor se pudiera sentir así" },
+  { en: "Hold my hand and don't let go", ar: "أمسك يدي ولا تتركها", fr: "Tiens ma main et ne me lâche pas", es: "Toma mi mano y no me sueltes" },
+  { en: "We will dance until the morning comes", ar: "سنرقص حتى يأتي الصباح", fr: "Nous danserons jusqu'au matin", es: "Bailaremos hasta que llegue la mañana" },
+  { en: "Tomorrow is a story we can write", ar: "الغد قصة نستطيع أن نكتبها", fr: "Demain est une histoire que nous pouvons écrire", es: "Mañana es una historia que podemos escribir" }
+];
+const WORDS = {
+  night: { ar: "ليلة", fr: "nuit", es: "noche" }, road: { ar: "طريق", fr: "route", es: "camino" }, city: { ar: "مدينة", fr: "ville", es: "ciudad" },
+  home: { ar: "بيت", fr: "maison", es: "casa" }, love: { ar: "حب", fr: "amour", es: "amor" }, hand: { ar: "يد", fr: "main", es: "mano" },
+  dance: { ar: "يرقص", fr: "danser", es: "bailar" }, morning: { ar: "صباح", fr: "matin", es: "mañana" }, tomorrow: { ar: "غداً", fr: "demain", es: "mañana" },
+  never: { ar: "أبداً", fr: "jamais", es: "nunca" }, walk: { ar: "يمشي", fr: "marcher", es: "caminar" }, calling: { ar: "يناديني", fr: "appelle", es: "llamando" }, hold: { ar: "يمسك", fr: "tenir", es: "sostener" },
+  story: { ar: "قصة", fr: "histoire", es: "historia" }, lights: { ar: "أضواء", fr: "lumières", es: "luces" }, alone: { ar: "وحيد", fr: "seul", es: "solo" }
+};
+const LANGS = {
+  dr: { tag: "DAR", rtl: true, name: "Moroccan Arabic (Darija)" },
+  ar: { tag: "AR", rtl: true, name: "Modern Standard Arabic" },
+  fr: { tag: "FR", rtl: false, name: "French" },
+  es: { tag: "ES", rtl: false, name: "Spanish" },
+  en: { tag: "EN", rtl: false, name: "English" }
+};
+let lang = "dr";
+let sampleFn = null;
+let samplePromise = null;
+let tier = "quick";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+/* ---------- translation engine ---------- */
+const cache = new Map();
+LINES.forEach((l) => ["ar", "fr", "es"].forEach((k) => cache.set(k + "|" + l.en, { t: l[k], latin: "", from: "en" })));
+
+function errCopy(e) {
+  const c = e && e.code;
+  if (c === "not_granted") return "Claude was not allowed for this page. Reload and tap Allow when asked.";
+  if (c === "rate_limited") return "Too many requests. Wait a little and click again.";
+  if (c === "session_expired") return "Sign in to Claude again, then retry.";
+  if (c === "sampling_disabled") return "Claude is turned off for this account.";
+  if (c === "invalid_json") return "Claude answered in a strange format. Click again.";
+  return ((e && e.message) || "Unknown error") + (c ? " (" + c + ")" : "");
+}
+async function translate(text, lg) {
+  const key = lg + "|" + text;
+  if (cache.has(key)) return cache.get(key);
+  if (!sampleFn && samplePromise) await samplePromise;
+  if (!sampleFn) throw new Error("Live translation is not available in this view. Open this page in the Claude app or on claude.ai.");
+  const tkey = tier + "|" + key;
+  if (cache.has(tkey)) return cache.get(tkey);
+  const L = LANGS[lg];
+  const prompt = "You are the translation engine of Torjman, an app that translates song lyrics, subtitles and messages. " +
+    "Translate the text between the markers into " + L.name + ". Detect the source language yourself. Keep tone and meaning, translate idioms naturally, add no explanation. " +
+    (lg === "dr" ? 'Write the Darija in Arabic script, and also give "latin": the same sentence in Latin letters the way Moroccans text it (3 for ع, 7 for ح, 9 for ق). ' : "") +
+    'Reply with JSON only: {"translation": string, ' + (lg === "dr" ? '"latin": string, ' : "") + '"from": string (ISO 639-1 code of the source language)}.\n<<<\n' + text + "\n>>>";
+  const out = await sampleFn.json(prompt, { modelTier: tier });
+  const res = { t: String((out && out.translation) || ""), latin: out && out.latin ? String(out.latin) : "", from: out && out.from ? String(out.from) : "" };
+  if (!res.t) throw new Error("Empty answer");
+  cache.set(tkey, res);
+  return res;
+}
+
+async function lookupWord(word, sentence, lg) {
+  const key = "w|" + tier + "|" + lg + "|" + word + "|" + sentence;
+  if (cache.has(key)) return cache.get(key);
+  if (!sampleFn && samplePromise) await samplePromise;
+  const k = word.toLowerCase().replace(/[^a-z']/g, "");
+  if (!sampleFn) {
+    const hit = WORDS[k] && WORDS[k][lg];
+    if (!hit) throw new Error("No sample entry. Live translation is not available in this view.");
+    return { t: hit, latin: "", alts: [] };
+  }
+  const L = LANGS[lg];
+  const prompt = "You are the dictionary of Torjman. Give the meaning of the word between the markers, as used in the sentence, in " + L.name + ". " +
+    (lg === "dr" ? 'Write it in Arabic script and give "latin" in Latin letters the way Moroccans text it. ' : "") +
+    'Reply with JSON only: {"translation": string, ' + (lg === "dr" ? '"latin": string, ' : "") + '"alternatives": string[] (up to 3 other common meanings in ' + L.name + ")}.\nWord: <<<" + word + ">>>\nSentence: <<<" + sentence + ">>>";
+  const out = await sampleFn.json(prompt, { modelTier: tier });
+  const res = { t: String((out && out.translation) || ""), latin: out && out.latin ? String(out.latin) : "", alts: Array.isArray(out && out.alternatives) ? out.alternatives.slice(0, 3).map(String) : [] };
+  if (!res.t) throw new Error("Empty answer");
+  cache.set(key, res);
+  return res;
+}
+
+/* ---------- language switch ---------- */
+function setLang(lg) {
+  lang = lg;
+  $$("[data-lang]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.lang === lg)));
+  $$(".line.open").forEach((l) => showLine(l, true));
+  $$(".wcard").forEach((c) => (c.hidden = true));
+  if (lastPhoneLine !== null && !$("#sheet").hidden) openSheet(lastPhoneLine);
+}
+$$("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+
+function liveState(on) {
+  const b = $("#livebadge");
+  b.textContent = on ? "Live" : "Presets only";
+  b.className = "status " + (on ? "ok" : "proto");
+  $("#livenote").textContent = on ? "Fast mode answers in about 2 seconds. The first translation asks you to allow Claude." : "Live translation is not available here, so only the sample song works.";
+}
+samplePromise = (async () => {
+  try { sampleFn = window.claude && window.claude.use ? await window.claude.use("sample") : null; } catch (e) { sampleFn = null; }
+  liveState(!!sampleFn);
+  if (!sampleFn && lang === "dr") setLang("ar");
+})();
+$$("[data-tier]").forEach((b) => b.addEventListener("click", () => {
+  tier = b.dataset.tier;
+  $$("[data-tier]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $$(".line.open").forEach((l) => showLine(l, true));
+}));
+liveState(false);
+
+/* ---------- tabs ---------- */
+function setTab(name) {
+  const TABS = ["music", "live", "browser", "phone"];
+  if (!TABS.includes(name)) name = "music";
+  $$("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  TABS.forEach((id) => ($("#" + id).hidden = id !== name));
+}
+$$("[data-tab]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.tab; setTab(b.dataset.tab); }));
+addEventListener("hashchange", () => setTab(location.hash.slice(1)));
+setTab(location.hash.slice(1));
+
+/* ---------- clickable lines (music + live) ---------- */
+let reqId = 0;
+function mountTr(slot, text) {
+  const id = String(++reqId);
+  slot.dataset.req = id;
+  slot.textContent = "";
+  const L = LANGS[lang];
+  const box = mk("div", "tr"); box.dir = L.rtl ? "rtl" : "ltr";
+  const body = mk("div", "t");
+  const main = mk("span", "", cache.has(lang + "|" + text) ? "…" : "Translating… (the first time, tap Allow if Claude asks)");
+  const latin = mk("div", "latin");
+  const tg = mk("div", "tg"); tg.dir = "ltr"; tg.insertAdjacentHTML("afterbegin", LOGO);
+  const tgText = mk("span", "", "Torjman · → " + L.tag); tg.appendChild(tgText);
+  body.append(main, latin, tg);
+  const x = mk("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Close translation");
+  box.append(body, x);
+  slot.appendChild(box);
+  translate(text, lang).then((r) => {
+    if (slot.dataset.req !== id) return;
+    main.textContent = r.t;
+    latin.textContent = r.latin;
+    tgText.textContent = "Torjman · " + (r.from ? r.from.toUpperCase() + " " : "") + "→ " + L.tag;
+  }).catch((e) => {
+    if (slot.dataset.req !== id) return;
+    main.textContent = "Could not translate. " + errCopy(e);
+  });
+}
+function showLine(div, force) {
+  const slot = $(".slot", div);
+  if (slot.firstChild && !force) return;
+  div.classList.add("open");
+  mountTr(slot, div.dataset.text);
+}
+function addLine(container, text, i) {
+  const div = mk("div", "line");
+  div.dataset.text = text; if (i !== undefined) div.dataset.i = i;
+  div.tabIndex = 0;
+  const txt = mk("span", "txt");
+  text.split(" ").forEach((w, n, a) => { txt.appendChild(mk("span", "w", w)); if (n < a.length - 1) txt.appendChild(document.createTextNode(" ")); });
+  div.append(txt, mk("div", "slot"));
+  container.appendChild(div);
+}
+function bindLines(container) {
+  const stage = container.closest(".stage"), card = $(".wcard", stage);
+  container.addEventListener("click", (e) => {
+    const close = e.target.closest(".tr button");
+    const line = e.target.closest(".line");
+    if (close) { const d = close.closest(".line"); $(".slot", d).textContent = ""; d.classList.remove("open"); e.stopPropagation(); return; }
+    if (!line || e.target.closest(".tr")) return;
+    card.hidden = true;
+    showLine(line);
+  });
+  container.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("line")) { e.preventDefault(); showLine(e.target); } });
+  container.addEventListener("dblclick", (e) => {
+    const w = e.target.closest(".w");
+    if (!w) return;
+    getSelection().removeAllRanges();
+    const word = w.textContent.replace(/^[^\p{L}']+|[^\p{L}']+$/gu, "");
+    if (!word) return;
+    const sentence = w.closest(".line").dataset.text;
+    const L = LANGS[lang];
+    card.textContent = "";
+    const head = mk("b", "", word + " · " + L.tag);
+    const val = mk("span", "", "…"); val.dir = L.rtl ? "rtl" : "ltr";
+    const lat = mk("div", "latin"); const alts = mk("div", "alts");
+    card.append(head, val, lat, alts);
+    card.hidden = false;
+    const r = w.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    card.style.left = Math.max(8, Math.min(r.left - sr.left, sr.width - card.offsetWidth - 8)) + "px";
+    card.style.top = (r.bottom - sr.top + 8) + "px";
+    lookupWord(word, sentence, lang).then((res) => {
+      val.textContent = res.t; lat.textContent = res.latin;
+      res.alts.forEach((a) => alts.appendChild(mk("span", "", a)));
+    }).catch((err) => { val.textContent = errCopy(err); val.style.fontSize = "14px"; });
+  });
+  document.addEventListener("mousedown", (e) => { if (!e.target.closest(".wcard")) card.hidden = true; });
+}
+LINES.forEach((l, i) => addLine($("#lyrics"), l.en, i));
+bindLines($("#lyrics"));
+bindLines($("#livelines"));
+
+function buildLive() {
+  const box = $("#livelines");
+  box.textContent = "";
+  const rows = [];
+  $("#live-in").value.split("\n").forEach((row) => {
+    row = row.trim();
+    if (!row) return;
+    if (row.length > 160) (row.match(/[^.!?؟]+[.!?؟]*/g) || [row]).forEach((p) => p.trim() && rows.push(p.trim()));
+    else rows.push(row);
+  });
+  rows.slice(0, 40).forEach((r) => addLine(box, r.slice(0, 300)));
+}
+$("#live-go").addEventListener("click", buildLive);
+buildLive();
+
+/* ---------- phone ---------- */
+const APPS = [
+  { id: "spotify", name: "Spotify", kind: "music", color: "#16a34a", on: true },
+  { id: "deezer", name: "Deezer", kind: "music", color: "#7c3aed", on: true },
+  { id: "youtube", name: "YouTube", kind: "video", color: "#dc2626", on: true },
+  { id: "whatsapp", name: "WhatsApp", kind: "chat", color: "#0d9488", on: false },
+  { id: "chrome", name: "Chrome", kind: "page", color: "#2563eb", on: false }
+];
+const applist = $("#applist"), pick = $("#previewApp");
+APPS.forEach((a) => {
+  const row = document.createElement("div");
+  row.className = "app";
+  row.innerHTML = '<i style="background:' + a.color + '">' + a.name[0] + '</i><span>' + a.name + '</span><input type="checkbox" class="sw" role="switch" id="sw-' + a.id + '" aria-label="Translate in ' + a.name + '"' + (a.on ? " checked" : "") + ">";
+  applist.appendChild(row);
+  $("#sw-" + a.id).addEventListener("change", (e) => { a.on = e.target.checked; });
+  const o = document.createElement("option"); o.value = a.id; o.textContent = a.name; pick.appendChild(o);
+});
+$$("[data-ptab]").forEach((b) => b.addEventListener("click", () => {
+  $$("[data-ptab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  $("#p-apps").hidden = b.dataset.ptab !== "apps";
+  $("#p-prev").hidden = b.dataset.ptab !== "prev";
+  if (b.dataset.ptab === "prev") renderMock();
+}));
+let lastPhoneLine = null;
+function renderMock() {
+  const app = APPS.find((a) => a.id === pick.value);
+  const mock = $("#mock");
+  mock.className = "mock " + app.kind;
+  mock.innerHTML = LINES.slice(0, 4).map((l, i) => '<div class="pl" data-i="' + i + '" tabindex="0">' + l.en + "</div>").join("");
+  $("#sheet").hidden = true; $("#toast").hidden = true; lastPhoneLine = null;
+}
+pick.addEventListener("change", renderMock);
+function openSheet(i) {
+  const l = LINES[i], sheet = $("#sheet"), L = LANGS[lang];
+  const id = String(++reqId); sheet.dataset.req = id;
+  sheet.dir = L.rtl ? "rtl" : "ltr";
+  sheet.textContent = "";
+  const h = mk("div", "h"); h.dir = "ltr"; h.insertAdjacentHTML("afterbegin", LOGO); h.appendChild(document.createTextNode("Torjman"));
+  const x = mk("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); h.appendChild(x);
+  x.addEventListener("click", () => { sheet.hidden = true; $$(".pl.sel").forEach((e) => e.classList.remove("sel")); });
+  const o = mk("div", "o", l.en); o.dir = "ltr";
+  const t = mk("div", "t", cache.has(lang + "|" + l.en) ? "…" : "Translating…"); const lt = mk("div", "l");
+  sheet.append(h, o, t, lt);
+  sheet.hidden = false;
+  translate(l.en, lang).then((r) => { if (sheet.dataset.req !== id) return; t.textContent = r.t; lt.textContent = r.latin; })
+    .catch((e) => { if (sheet.dataset.req === id) t.textContent = "Could not translate. " + errCopy(e); });
+}
+function tapLine(el) {
+  const app = APPS.find((a) => a.id === pick.value);
+  const i = +el.dataset.i;
+  $$(".pl.sel").forEach((x) => x.classList.remove("sel"));
+  if (!app.on) {
+    $("#sheet").hidden = true;
+    const t = $("#toast");
+    t.textContent = "Torjman is off for " + app.name + ". Turn it on in the Apps tab.";
+    t.hidden = false; clearTimeout(tapLine.t); tapLine.t = setTimeout(() => (t.hidden = true), 3200);
+    return;
+  }
+  $("#toast").hidden = true;
+  el.classList.add("sel");
+  lastPhoneLine = i;
+  openSheet(i);
+}
+$("#mock").addEventListener("click", (e) => { const el = e.target.closest(".pl"); if (el) tapLine(el); });
+$("#mock").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList.contains("pl")) tapLine(e.target); });
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Torjman</title>
+<meta name="theme-color" content="#6d28d9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Torjman">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" width="36" height="36">
+    <span>Torjman</span>
+  </div>
+  <label class="lang">
+    <span class="sr">Translate into</span>
+    <select id="lang" aria-label="Translate into">
+      <option value="dr">Darija (الدارجة)</option>
+      <option value="ar">Arabic (العربية)</option>
+      <option value="fr">French</option>
+      <option value="en">English</option>
+      <option value="es">Spanish</option>
+    </select>
+  </label>
+  <button class="icon" id="open-settings" aria-label="Settings">&#9881;</button>
+</header>
+
+<main>
+  <section class="card">
+    <label for="src" class="h">Paste lyrics, subtitles or any text</label>
+    <textarea id="src" rows="4" placeholder="One sentence or line per row" spellcheck="false">Hoy me siento libre como el viento
+Il fait beau aujourd'hui, on sort ?
+I can't wait to see you again</textarea>
+    <div class="row">
+      <button class="primary" id="go">Make it tappable</button>
+      <button class="ghost" id="paste">Paste</button>
+      <button class="ghost" id="clear">Clear</button>
+    </div>
+  </section>
+
+  <section class="reader-wrap">
+    <p class="hint" id="hint">Tap a line to translate it. Hold a word to select it and it translates by itself.</p>
+    <div id="reader" aria-live="polite"></div>
+  </section>
+
+  <p class="install" id="install">Install it: tap Share, then <b>Add to Home Screen</b>. It opens like an app.</p>
+</main>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="Translation">
+  <div class="sheet-head">
+    <img src="icons/icon-192.png" alt="" width="20" height="20"><b>Torjman</b>
+    <span id="sheet-langs"></span>
+    <button class="icon sm" id="sheet-close" aria-label="Close">&times;</button>
+  </div>
+  <div id="sheet-orig" class="orig"></div>
+  <div id="sheet-out" class="out"></div>
+  <div id="sheet-latin" class="latin"></div>
+  <div id="sheet-alts" class="alts"></div>
+  <div id="sheet-note" class="note"></div>
+  <div class="row">
+    <button class="ghost" id="copy">Copy</button>
+    <button class="ghost" id="speak">Listen</button>
+  </div>
+</div>
+
+<dialog id="settings">
+  <form method="dialog" class="dlg">
+    <h2>Settings</h2>
+    <label class="check"><input type="checkbox" id="opt-select" checked> Translate by itself when I select text</label>
+    <label for="key" class="h">Claude API key (needed for Darija)</label>
+    <input type="password" id="key" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" autocapitalize="off">
+    <small>Saved only on this phone. When a key is set, the text you tap is sent to Anthropic. Without a key, Torjman uses Google Translate (no Darija). Get a key at console.anthropic.com.</small>
+    <div class="row">
+      <button class="primary" value="save" id="save-settings">Save</button>
+      <button class="ghost" value="cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

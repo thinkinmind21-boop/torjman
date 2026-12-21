@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Torjman</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" width="36" height="36" alt="">
+    <div>
+      <h1>Torjman</h1>
+      <p>Translate anything you read or hear about</p>
+    </div>
+  </header>
+
+  <section>
+    <label for="target">Translate into</label>
+    <select id="target">
+      <option value="dr">Darija (الدارجة) · needs Claude key</option>
+      <option value="ar">Arabic (العربية)</option>
+      <option value="fr">French (Français)</option>
+      <option value="en">English</option>
+      <option value="es">Spanish (Español)</option>
+      <option value="de">German (Deutsch)</option>
+      <option value="it">Italian (Italiano)</option>
+      <option value="pt">Portuguese (Português)</option>
+      <option value="tr">Turkish (Türkçe)</option>
+      <option value="nl">Dutch (Nederlands)</option>
+      <option value="ru">Russian (Русский)</option>
+      <option value="ja">Japanese (日本語)</option>
+      <option value="ko">Korean (한국어)</option>
+      <option value="zh-CN">Chinese (中文)</option>
+    </select>
+  </section>
+
+  <section class="toggle-row">
+    <div>
+      <strong>Click mode</strong>
+      <small>Click any line or sentence to translate it. Good for lyrics and subtitles. Shortcut: Alt+Shift+T</small>
+    </div>
+    <input type="checkbox" id="clickMode" role="switch" aria-label="Click mode">
+  </section>
+
+  <section>
+    <label for="selectMode">When I select text</label>
+    <select id="selectMode">
+      <option value="button">Show a small T button</option>
+      <option value="auto">Translate right away</option>
+      <option value="off">Do nothing</option>
+    </select>
+  </section>
+
+  <section class="checks">
+    <label class="check"><input type="checkbox" id="dblclick"> Double-click a word to translate it</label>
+    <label class="check"><input type="checkbox" id="altclick"> Alt + click a sentence to translate it</label>
+  </section>
+
+  <section>
+    <label for="q">Quick translate</label>
+    <textarea id="q" rows="2" placeholder="Type or paste here"></textarea>
+    <div id="qout" dir="auto"></div>
+    <div id="qlatin"></div>
+  </section>
+
+  <section>
+    <label for="claudeKey">Claude API key <span id="keystate"></span></label>
+    <div class="keyrow">
+      <input type="password" id="claudeKey" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+      <button type="button" id="savekey">Save</button>
+    </div>
+    <small class="hintline">Unlocks Darija and better translations. Stored only in this browser. Your selected text is sent to Anthropic when the key is on. <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Get a key</a></small>
+  </section>
+
+  <footer>Right-click selected text &rarr; &ldquo;Translate with Torjman&rdquo;</footer>
+  <script src="popup.js"></script>
+</body>
+</html>
